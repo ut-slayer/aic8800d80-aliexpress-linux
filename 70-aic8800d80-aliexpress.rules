@@ -1,0 +1,18 @@
+# KEBIDUMEI AX900 USB WiFi 6 + Bluetooth 5.4 dongle (AliExpress), which ships with an AIC8800D80
+# even though the listing says RTL8851BU.
+# Needs the aic8800-usb-dkms driver from Radxa: https://github.com/radxa-pkg/aic8800
+# Install to /etc/udev/rules.d/ and run: sudo udevadm control --reload-rules
+
+# 1) It first shows up as a fake CD-ROM with the Windows installer (a69c:5721).
+#    Eject it so the chip switches to WiFi mode. Requires the usb-modeswitch package.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="a69c", ATTR{idProduct}=="5721", RUN+="/usr/sbin/usb_modeswitch -v a69c -p 5721 -K"
+
+# 2) aic_load_fw uploads the firmware (a69c:8d80) and the chip comes back as 368b:8d81.
+#    Radxa's release 5.0+git20260123.5f7be68d-11 does not list that ID, so add it at runtime.
+#    Not needed once a release includes radxa-pkg/aic8800 PR #118; harmless if left in place.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="368b", ATTR{idProduct}=="8d81", RUN+="/sbin/modprobe aic8800_fdrv_usb", RUN+="/bin/sh -c 'echo 368b 8d81 ff > /sys/bus/usb/drivers/aic8800_fdrv/new_id 2>/dev/null; true'"
+
+# 3) Bluetooth: on this chip revision (chip_mcu_id=1) it does not answer with Radxa's firmware
+#    (HCI reset -110), so its interfaces are hidden. It does work with the firmware Windows loads:
+#    see enable-bluetooth.sh. Delete this rule if your dongle's Bluetooth works with btusb.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTRS{idVendor}=="368b", ATTRS{idProduct}=="8d81", ATTR{bInterfaceClass}=="e0", ATTR{authorized}="0"
